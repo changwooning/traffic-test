@@ -3,13 +3,14 @@ version: '3.9' # Updated version
 services:
   statistics-app:
     ### Option 1 : Use directly build but slow
-#    image: gradle:8.11.1-jdk17
-#    container_name: statistics-app
-#    working_dir: /home/gradle/src
-#    volumes:
-#      - .:/home/gradle/src
-#    command: sh -c "gradle clean build && java -jar statistics/build/libs/statistics.jar"
+    #    image: gradle:8.11.1-jdk17
+    #    container_name: statistics-app
+    #    working_dir: /home/gradle/src
+    #    volumes:
+    #      - .:/home/gradle/src
+    #    command: sh -c "gradle clean build && java -jar statistics/build/libs/statistics.jar"
     ### Option 2 : Use Local build and just
+    container_name: statistics-app
     build:
       context: statistics
       dockerfile: Dockerfile
@@ -18,7 +19,12 @@ services:
     networks:
       - traffic-network
     depends_on:
-      - traffic-db
+      traffic-db:
+        condition: service_healthy
+      traffic-redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
     deploy:
       resources:
         limits:
@@ -27,14 +33,39 @@ services:
         reservations:
           cpus: '0.5'
           memory: 512M
+
+  traffic-redis:
+    image: redis:7.2
+    container_name: traffic-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - traffic-network
+    volumes:
+      - redis_data:/var/lib/redis
+    command: [ "redis-server", "--appendonly", "yes" ]
+    healthcheck:
+      test: [ "CMD" , "redis-cli","ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+
   board-app:
     ### Option 1 : Use directly build but slow
-#    image: gradle:8.11.1-jdk17
-#    container_name: board-app
-#    working_dir: /home/gradle/src
-#    volumes:
-#      - .:/home/gradle/src
-#    command: sh -c "gradle clean build && java -jar board/build/libs/board.jar"
+    #    image: gradle:8.11.1-jdk17
+    #    container_name: board-app
+    #    working_dir: /home/gradle/src
+    #    volumes:
+    #      - .:/home/gradle/src
+    #    command: sh -c "gradle clean build && java -jar board/build/libs/board.jar"
     ### Option 2 : Use Local build and just
     build:
       context: board
@@ -44,6 +75,33 @@ services:
     networks:
       - traffic-network
     depends_on:
+      traffic-db:
+        condition: service_healthy
+      traffic-redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1024M
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.16.0
+    container_name: mysqld-exporter
+    ports:
+      - "9104:9104"
+    command:
+      - "--mysqld.username=root:mysql_password"
+      - "--mysqld.address=traffic-db:3306"
+    networks:
+      - traffic-network
+    volumes:
+      - mysqld_exporter_data:/var/lib/mysqld_exporter
+    depends_on:
       - traffic-db
     deploy:
       resources:
@@ -53,6 +111,74 @@ services:
         reservations:
           cpus: '0.5'
           memory: 512M
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.67.0
+    container_name: redis-exporter
+    environment:
+      - REDIS_ADDR=traffic-redis:6379
+    ports:
+      - "9121:9121"
+    networks:
+      - traffic-network
+    depends_on:
+      - traffic-redis
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1024M
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - prometheus_data:/var/lib/prometheus
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - traffic-network
+    depends_on:
+      traffic-db:
+        condition: service_healthy
+      traffic-redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1024M
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - traffic-network
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1024M
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
   ## mariadb
   traffic-db:
     image: mariadb:latest
@@ -60,7 +186,7 @@ services:
     volumes:
       - db_data:/var/lib/mysql
     ports:
-      - "3306:3306"
+      - "3307:3306"
     networks:
       - traffic-network
     environment:
@@ -72,7 +198,13 @@ services:
       - MARIADB_AUTO_UPGRADE=1
     command: [ '--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci',
                '--query_cache_size=0',
-               '--query_cache_type=0']
+               '--query_cache_type=0' ]
+
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h127.0.0.1", "-uroot", "-pmysql_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     deploy:
       resources:
         limits:
@@ -81,10 +213,14 @@ services:
         reservations:
           cpus: '0.5'
           memory: 512M
+
 networks:
   traffic-network:
     driver: bridge
 
 volumes:
   db_data:
+  prometheus_data:
+  mysqld_exporter_data:
+  redis_data:
   grafana_data:
