@@ -22,11 +22,13 @@ public class BoardInitService {
     public void init(long initCount) {
         int subjectCounter = 0;
         // 1. make a base data;
+        // 5000
         for (int boardCnt = 0; boardCnt < initCount; boardCnt++) {
             User user = userRepository.save(User.builder()
                     .username("user" + boardCnt)
                     .build());
 
+            // 5000 * 5 = 25000
             List<HashTag> hashTags = new ArrayList<>();
             for (int hashTagCnt = 0; hashTagCnt < 5; hashTagCnt++) {
                 hashTags.add(HashTag.builder()
@@ -48,6 +50,7 @@ public class BoardInitService {
 
             boardRepository.save(board);
 
+            // 5000 * 5 = 25000
             List<Comment> comments = new ArrayList<>();
             for (int commentCnt = 0; commentCnt < 5; commentCnt++) {
                 comments.add(Comment.builder()
@@ -57,6 +60,7 @@ public class BoardInitService {
                         .build());
             }
             commentRepository.saveAll(comments);
+            // 25000
             for (int commentCnt = 0; commentCnt < 5; commentCnt++) {
                 CommentLike commentLike = CommentLike.builder()
                         .comment(comments.get(commentCnt))
