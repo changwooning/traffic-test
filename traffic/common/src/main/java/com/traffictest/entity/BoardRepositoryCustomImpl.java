@@ -51,8 +51,11 @@ public class BoardRepositoryCustomImpl implements BoardRepositoryCustom {
                 .join(qComment.writer, qCommentWriter)
                 .join(qBoard.writer, qBoardWriter)
                 .where(qHashTag.name.eq(hashTag)
-                        .and(qBoard.subject.like("%" + subjectLike + "%")))
+                        .and(qBoard.subject.eq(subjectLike)))
+//                        .and(qBoard.subject.like("%" + subjectLike + "%")))
                 .groupBy(qBoard.id)
                 .fetch();
+
+        // subject
     }
 }
