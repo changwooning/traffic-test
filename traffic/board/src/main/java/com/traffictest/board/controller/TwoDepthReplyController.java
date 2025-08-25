@@ -28,4 +28,13 @@ public class TwoDepthReplyController {
         long endTime = System.currentTimeMillis();
         return endTime - startTime;
     }
+
+    @GetMapping("/enhanced-init")
+    public long enhancedInit(@RequestParam(defaultValue = "50000") int count){
+        long startTime = System.currentTimeMillis();
+        twoDepthReplyService.enhancedInit(count);
+        long endTime = System.currentTimeMillis();
+        return endTime - startTime;
+
+    }
 }
