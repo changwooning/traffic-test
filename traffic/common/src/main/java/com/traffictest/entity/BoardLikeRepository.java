@@ -12,8 +12,9 @@ public interface BoardLikeRepository extends JpaRepository<BoardLike, Long> {
 
     @Lock(value = LockModeType.PESSIMISTIC_WRITE)
     @Query("select bl from BoardLike bl where bl.board.id = :boardId and bl.writerId = :writerId")
-    Optional<BoardLike> findWithLock(long boardId,long writerId);
+    Optional<BoardLike> findWithLock(long boardId, long writerId);
 
-    @EntityGraph(attributePaths = "board")
     Optional<BoardLike> findByBoard_IdAndWriterId(long boardId, long writerId);
+
+    int countByBoard_Id(long boardId);
 }

@@ -1,5 +1,6 @@
 package com.traffictest.board.service;
 
+import com.traffictest.board.publisher.BoardLikeChangePublisher;
 import com.traffictest.entity.Board;
 import com.traffictest.entity.BoardLike;
 import com.traffictest.entity.BoardLikeRepository;
@@ -20,6 +21,7 @@ public class BoardLikeService {
 
     private final BoardLikeRepository boardLikeRepository;
     private final BoardRepository boardRepository;
+    private final BoardLikeChangePublisher boardLikeChangePublisher;
 
     public void switchLikeState(Long boardId, Long userId) {
         Optional<BoardLike> boardLikeOptional =
@@ -53,7 +55,7 @@ public class BoardLikeService {
     @Transactional(isolation = Isolation.SERIALIZABLE) // 수정 개선됨
     public void switchLikeStateWithTransaction(Long boardId, Long userId) {
         Optional<Board> boardOptional = boardRepository.findById(boardId);
-        if(boardOptional.isEmpty()){
+        if (boardOptional.isEmpty()) {
             log.error("Not found boardId");
             return;
         }
@@ -69,7 +71,7 @@ public class BoardLikeService {
             board.setLikeCount(board.getLikeCount() - 1);
             boardRepository.save(board);
             boardLikeRepository.delete(boardLike);
-        }else{
+        } else {
             board.setLikeCount(board.getLikeCount() + 1);
             boardRepository.save(board);
             boardLikeRepository.save(BoardLike.builder()
@@ -82,7 +84,7 @@ public class BoardLikeService {
     @Transactional(isolation = Isolation.SERIALIZABLE) // 수정 개선됨
     public void switchLikeStateWithTransactionWithLock(Long boardId, Long userId) {
         Optional<Board> boardOptional = boardRepository.findWithLock(boardId);
-        if(boardOptional.isEmpty()){
+        if (boardOptional.isEmpty()) {
             log.error("Not found boardId");
             return;
         }
@@ -98,7 +100,7 @@ public class BoardLikeService {
             boardRepository.decrementLikeCount(boardId);
 //            board.setLikeCount(board.getLikeCount() - 1);
             boardLikeRepository.delete(boardLike);
-        }else{
+        } else {
             boardRepository.incrementLikeCount(boardId);
 //            board.setLikeCount(board.getLikeCount() + 1);
             boardLikeRepository.save(BoardLike.builder()
@@ -107,4 +109,30 @@ public class BoardLikeService {
                     .build());
         }
     }
+
+    public void switchLikeStateWithPublisher(Long boardId, Long userId) {
+
+
+        Optional<BoardLike> boardLikeOptional = boardLikeRepository.findByBoard_IdAndWriterId(boardId, userId);
+
+        // 좋아요 -;
+        if (boardLikeOptional.isPresent()) {
+            BoardLike boardLike = boardLikeOptional.get();
+            boardLikeRepository.delete(boardLike);
+        } else {
+            Optional<Board> boardOptional = boardRepository.findById(boardId);
+            if (boardOptional.isEmpty()) {
+                log.error("Not found boardId");
+                return;
+            }
+            Board board = boardOptional.get();
+            boardLikeRepository.save(BoardLike.builder()
+                    .board(board)
+                    .writerId(userId)
+                    .build());
+        }
+        boardLikeChangePublisher.publisher(boardId);
+    }
+
+
 }

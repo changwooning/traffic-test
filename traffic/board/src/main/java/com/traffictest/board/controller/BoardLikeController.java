@@ -26,8 +26,14 @@ public class BoardLikeController {
     @GetMapping("/toggle-transaction-lock")
     public void switchBoardLikeStateWithTransactionWithLock(@RequestParam Long boardId, @RequestParam Long userId) {
         boardLikeService.switchLikeStateWithTransactionWithLock(boardId, userId);
-        boardLikeService.switchLikeStateWithTransactionWithLock(boardId, userId);
     }
+
+    @GetMapping("/toggle-publisher")
+    public void togglePublisher(@RequestParam Long boardId, @RequestParam Long userId) {
+        boardLikeService.switchLikeStateWithPublisher(boardId, userId);
+    }
+
+
 
 
 }
