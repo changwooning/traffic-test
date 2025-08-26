@@ -33,6 +33,11 @@ public class BoardLikeController {
         boardLikeService.switchLikeStateWithPublisher(boardId, userId);
     }
 
+    @GetMapping("/toggle-async-publisher")
+    public void togglePublisherAsync(@RequestParam Long boardId, @RequestParam Long userId) {
+        boardLikeService.switchLikeStateWithAsyncPublisher(boardId, userId);
+    }
+
 
 
 

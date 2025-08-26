@@ -97,12 +97,12 @@ public class BoardLikeService {
         // 좋아요 -;
         if (boardLikeOptional.isPresent()) {
             BoardLike boardLike = boardLikeOptional.get();
+            // 예상보다 빨랐던 속도
             boardRepository.decrementLikeCount(boardId);
-//            board.setLikeCount(board.getLikeCount() - 1);
             boardLikeRepository.delete(boardLike);
         } else {
+            // 예상보다 빨랐던 속도
             boardRepository.incrementLikeCount(boardId);
-//            board.setLikeCount(board.getLikeCount() + 1);
             boardLikeRepository.save(BoardLike.builder()
                     .board(board)
                     .writerId(userId)
@@ -111,7 +111,16 @@ public class BoardLikeService {
     }
 
     public void switchLikeStateWithPublisher(Long boardId, Long userId) {
+        switchLikeProcess(boardId, userId);
+        boardLikeChangePublisher.publisher(boardId);
+    }
 
+    public void switchLikeStateWithAsyncPublisher(Long boardId, Long userId) {
+        switchLikeProcess(boardId, userId);
+        boardLikeChangePublisher.publishAsync(boardId);
+    }
+
+    private void switchLikeProcess(Long boardId, Long userId) {
 
         Optional<BoardLike> boardLikeOptional = boardLikeRepository.findByBoard_IdAndWriterId(boardId, userId);
 
@@ -131,7 +140,6 @@ public class BoardLikeService {
                     .writerId(userId)
                     .build());
         }
-        boardLikeChangePublisher.publisher(boardId);
     }
 
 
